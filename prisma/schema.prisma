@@ -1,0 +1,500 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum Role {
+  SUPER_ADMIN
+  ORGANIZATION_ADMIN
+  HEAD_COACH
+  ASSISTANT_COACH
+  SPORTS_SCIENTIST
+  STRENGTH_COACH
+  NUTRITIONIST
+  ATHLETE
+  PARENT
+}
+
+enum SessionType {
+  STRENGTH
+  CONDITIONING
+  FLEXIBILITY
+  TECHNIQUE
+  TACTICAL
+  RECOVERY
+  TEST
+}
+
+enum IntensityLevel {
+  LOW
+  MODERATE
+  HIGH
+  MAXIMUM
+}
+
+enum PerformanceMetricType {
+  VERTICAL_JUMP
+  BROAD_JUMP
+  SPRINT_TIME
+  AGILITY
+  STRENGTH
+  ENDURANCE
+  POWER
+  SPEED
+  OTHER
+}
+
+enum WellnessCategory {
+  SLEEP_QUALITY
+  MOOD
+  ENERGY_LEVEL
+  MUSCLE_SORENESS
+  INJURY_STATUS
+  STRESS_LEVEL
+  ILLNESS
+  NUTRITION
+}
+
+// Core Models
+model User {
+  id                String     @id @default(cuid())
+  email             String     @unique
+  password          String
+  firstName         String
+  lastName          String
+  role              Role       @default(ATHLETE)
+  organization      Organization? @relation("OrganizationUsers", fields: [organizationId], references: [id])
+  organizationId    String?
+  profileImage      String?
+  phone             String?
+  active            Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  // Relations
+  athlete           Athlete?
+  coach             Coach?
+  adminOrganizations Organization[] @relation("OrganizationAdmins")
+  sessions          SessionAttendance[]
+  exerciseCompletions ExerciseCompletion[]
+  wellnessLogs      WellnessLog[]
+  performanceTests  PerformanceTest[]
+  bodyMeasurements  BodyMeasurement[]
+  files             File[]
+  notifications     Notification[]
+  messages          Message[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model Organization {
+  id                String        @id @default(cuid())
+  name              String
+  description       String?
+  logoUrl           String?
+  adminUser         User          @relation("OrganizationAdmins", fields: [adminUserId], references: [id])
+  adminUserId       String
+  users             User[]        @relation("OrganizationUsers")
+  athletes          Athlete[]
+  coaches           Coach[]
+  microcycles       Microcycle[]
+  exercises         Exercise[]
+  sessions          Session[]
+  customMetrics     CustomPerformanceMetric[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@map("organizations")
+}
+
+model Athlete {
+  id                String        @id @default(cuid())
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String        @unique
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  
+  dateOfBirth       DateTime?
+  height            Float?
+  weight            Float?
+  sport             String?
+  position          String?
+  jerseyNumber      Int?
+  
+  headCoach         Coach?        @relation("HeadCoach", fields: [headCoachId], references: [id])
+  headCoachId       String?
+  assistantCoaches  Coach[]       @relation("AssistantCoaches")
+  
+  macrocycles       Macrocycle[]
+  sessions          SessionAttendance[]
+  exerciseCompletions ExerciseCompletion[]
+  wellnessLogs      WellnessLog[]
+  performanceTests  PerformanceTest[]
+  bodyMeasurements  BodyMeasurement[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@index([headCoachId])
+  @@map("athletes")
+}
+
+model Coach {
+  id                String        @id @default(cuid())
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String        @unique
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  
+  specialization    String?
+  certification     String?
+  yearsOfExperience Int?
+  
+  athletes          Athlete[]     @relation("HeadCoach")
+  assistantFor      Athlete[]     @relation("AssistantCoaches")
+  macrocycles       Macrocycle[]
+  sessions          Session[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@map("coaches")
+}
+
+// Periodization Models
+model Macrocycle {
+  id                String        @id @default(cuid())
+  athlete           Athlete       @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  athleteId         String
+  coach             Coach         @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  coachId           String
+  
+  name              String
+  description       String?
+  startDate         DateTime
+  endDate           DateTime
+  goal              String?
+  
+  mesocycles        Mesocycle[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([athleteId])
+  @@index([coachId])
+  @@map("macrocycles")
+}
+
+model Mesocycle {
+  id                String        @id @default(cuid())
+  macrocycle        Macrocycle    @relation(fields: [macrocycleId], references: [id], onDelete: Cascade)
+  macrocycleId      String
+  
+  name              String
+  phase             String        // e.g., "Preparation", "Competition", "Transition"
+  startDate         DateTime
+  endDate           DateTime
+  focus             String?
+  
+  microcycles       Microcycle[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([macrocycleId])
+  @@map("mesocycles")
+}
+
+model Microcycle {
+  id                String        @id @default(cuid())
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  mesocycle         Mesocycle     @relation(fields: [mesocycleId], references: [id], onDelete: Cascade)
+  mesocycleId       String
+  
+  weekNumber        Int
+  startDate         DateTime
+  endDate           DateTime
+  focus             String?
+  
+  sessions          Session[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@index([mesocycleId])
+  @@map("microcycles")
+}
+
+// Exercise Models
+model Exercise {
+  id                String        @id @default(cuid())
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  
+  name              String
+  description       String?
+  category          String        // e.g., "Lower Body", "Upper Body", "Core"
+  equipment         String?
+  videoUrl          String?
+  imageUrl          String?
+  instructions      String?
+  
+  sessionExercises  SessionExercise[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@map("exercises")
+}
+
+// Session Models
+model Session {
+  id                String        @id @default(cuid())
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  coach             Coach         @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  coachId           String
+  microcycle        Microcycle    @relation(fields: [microcycleId], references: [id], onDelete: Cascade)
+  microcycleId      String
+  
+  name              String
+  description       String?
+  sessionType       SessionType
+  intensity         IntensityLevel
+  date              DateTime
+  duration          Int           // in minutes
+  location          String?
+  
+  exercises         SessionExercise[]
+  attendances       SessionAttendance[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@index([coachId])
+  @@index([microcycleId])
+  @@map("sessions")
+}
+
+model SessionExercise {
+  id                String        @id @default(cuid())
+  session           Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId         String
+  exercise          Exercise      @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  exerciseId        String
+  
+  sets              Int
+  reps              Int?
+  weight            Float?
+  duration          Int?           // in seconds, for timed exercises
+  restPeriod        Int?           // in seconds
+  notes             String?
+  order             Int            // order within session
+  
+  completions       ExerciseCompletion[]
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([sessionId])
+  @@index([exerciseId])
+  @@map("session_exercises")
+}
+
+model SessionAttendance {
+  id                String        @id @default(cuid())
+  session           Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId         String
+  athlete           Athlete       @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  athleteId         String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  
+  attended          Boolean
+  reason            String?       // if not attended
+  notes             String?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@unique([sessionId, athleteId])
+  @@index([sessionId])
+  @@index([athleteId])
+  @@map("session_attendances")
+}
+
+model ExerciseCompletion {
+  id                String        @id @default(cuid())
+  sessionExercise   SessionExercise @relation(fields: [sessionExerciseId], references: [id], onDelete: Cascade)
+  sessionExerciseId String
+  athlete           Athlete       @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  athleteId         String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  
+  setsCompleted     Int
+  repsCompleted     Int?
+  weightUsed        Float?
+  durationCompleted Int?          // in seconds
+  rpe               Int?          // Rate of Perceived Exertion (1-10)
+  notes             String?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([sessionExerciseId])
+  @@index([athleteId])
+  @@map("exercise_completions")
+}
+
+// Wellness & Performance Models
+model WellnessLog {
+  id                String        @id @default(cuid())
+  athlete           Athlete       @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  athleteId         String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  
+  category          WellnessCategory
+  score             Int           // 1-10
+  notes             String?
+  loggedAt          DateTime      @default(now())
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([athleteId])
+  @@index([loggedAt])
+  @@map("wellness_logs")
+}
+
+model PerformanceTest {
+  id                String        @id @default(cuid())
+  athlete           Athlete       @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  athleteId         String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  
+  metricType        PerformanceMetricType
+  value             Float
+  unit              String?
+  testDate          DateTime
+  notes             String?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([athleteId])
+  @@index([testDate])
+  @@map("performance_tests")
+}
+
+model BodyMeasurement {
+  id                String        @id @default(cuid())
+  athlete           Athlete       @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  athleteId         String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  
+  weight            Float
+  height            Float?
+  bodyFatPercentage Float?
+  muscleMass        Float?
+  measurementDate   DateTime
+  notes             String?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([athleteId])
+  @@index([measurementDate])
+  @@map("body_measurements")
+}
+
+// File & Communication Models
+model File {
+  id                String        @id @default(cuid())
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  
+  filename          String
+  fileUrl           String
+  fileType          String        // mime type
+  fileSize          Int           // in bytes
+  uploadedAt        DateTime      @default(now())
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([userId])
+  @@map("files")
+}
+
+model Notification {
+  id                String        @id @default(cuid())
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  
+  title             String
+  message           String
+  type              String        // e.g., "session_reminder", "achievement", "update"
+  read              Boolean       @default(false)
+  actionUrl         String?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([read])
+  @@map("notifications")
+}
+
+model Message {
+  id                String        @id @default(cuid())
+  sender            User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  senderId          String
+  
+  recipientId       String
+  content           String
+  read              Boolean       @default(false)
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([senderId])
+  @@index([recipientId])
+  @@map("messages")
+}
+
+// Custom Performance Metric Types for Organizations
+model CustomPerformanceMetric {
+  id                String        @id @default(cuid())
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  
+  name              String
+  unit              String
+  description       String?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("custom_performance_metrics")
+}
