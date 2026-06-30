@@ -96,6 +96,16 @@ export default function DashboardHome() {
             </a>
           )}
 
+          {(user?.role === 'HEAD_COACH' || user?.role === 'ASSISTANT_COACH') && (
+            <a
+              href="/dashboard/plans"
+              className="rounded-lg border border-gray-200 p-4 hover:border-indigo-400 hover:bg-indigo-50 transition-colors"
+            >
+              <p className="font-medium text-gray-900">Training Plans</p>
+              <p className="mt-1 text-sm text-gray-600">Manage periodized training plans</p>
+            </a>
+          )}
+
           <a
             href="/dashboard/profile"
             className="rounded-lg border border-gray-200 p-4 hover:border-purple-400 hover:bg-purple-50 transition-colors"
@@ -112,6 +122,7 @@ export default function DashboardHome() {
         <ul className="mt-3 space-y-2 text-sm text-yellow-800">
           <li>✓ Create or join an organization</li>
           <li>✓ Add athletes and coaches</li>
+          <li>✓ Create periodized training plans (Macrocycle → Mesocycle → Microcycle)</li>
           <li>✓ Create training sessions and exercises</li>
           <li>✓ Track athlete performance and wellness</li>
         </ul>
