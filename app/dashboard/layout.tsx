@@ -46,6 +46,7 @@ export default function DashboardLayout({
     { name: 'Home', href: '/dashboard', role: ['SUPER_ADMIN', 'HEAD_COACH', 'ATHLETE'] },
     { name: 'Athletes', href: '/dashboard/athletes', role: ['SUPER_ADMIN', 'HEAD_COACH', 'ASSISTANT_COACH'] },
     { name: 'Coaches', href: '/dashboard/coaches', role: ['SUPER_ADMIN'] },
+    { name: 'Training Plans', href: '/dashboard/plans', role: ['SUPER_ADMIN', 'HEAD_COACH', 'ASSISTANT_COACH'] },
     { name: 'My Profile', href: '/dashboard/profile', role: ['SUPER_ADMIN', 'HEAD_COACH', 'ATHLETE'] },
   ]
 
